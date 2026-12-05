@@ -1614,19 +1614,18 @@ Chart.register(
 	 * Fetch elevation data from WordPress REST API
 	 *
 	 * @param {number} attachmentId - WordPress attachment ID
-	 * @param {Array}  coords       - Array of [lat, lng] coordinates
 	 * @return {Promise<Array>} Array of elevations in meters
 	 */
-	async function fetchElevationFromAPI( attachmentId, coords ) {
+	async function fetchElevationFromAPI( attachmentId ) {
 		try {
 			const response = await fetch( '/wp-json/mapthread/v1/elevation', {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
 				},
+				// The server reads the track from the GPX file itself.
 				body: JSON.stringify( {
 					attachment_id: attachmentId,
-					coordinates: coords,
 				} ),
 			} );
 
@@ -2892,10 +2891,7 @@ Chart.register(
 					) {
 						try {
 							const fetchedElevations =
-								await fetchElevationFromAPI(
-									attachmentId,
-									trackCoords
-								);
+								await fetchElevationFromAPI( attachmentId );
 							trackElevations = fetchedElevations;
 
 							// Update cache to include fetched elevations

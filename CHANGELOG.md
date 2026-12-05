@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.3] - 2026-12-05
+
+### Security
+- The `mapthread/v1/elevation` REST endpoint (used for GPX files without heights) now reads the track from the attachment's GPX file on the server, parsed the same way as the front end, instead of using coordinates from the request. Previously an anonymous visitor could send made-up coordinates for a GPX file that had no cached profile yet, and the result was stored permanently and shown to everyone.
+- Only `.gpx` attachments are accepted. A cached profile whose length doesn't match the file is rebuilt, which also clears any profile stored from browser-sent coordinates by earlier versions.
+- After a failed Open-Elevation lookup, the same file isn't looked up again for 15 minutes.
+
+### Changed
+- The front end no longer sends the track's coordinates with the elevation request.
+- `npm run package` now runs the shared `build.sh` (replaces `scripts/create-package.js` and the `archiver` dependency).
+- Tested with WordPress 7.1.
+
+---
+
 ## [1.6.2] - 2026-05-21
 
 ### Performance

@@ -3,9 +3,9 @@ Contributors: randomwire
 Donate link: https://ko-fi.com/randomwire
 Tags: map, gpx, travel, route, hiking
 Requires at least: 6.3
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.2
+Stable tag: 1.6.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -214,6 +214,10 @@ This uses `@wordpress/scripts` (webpack) to compile the source files in `assets/
 
 == Changelog ==
 
+= 1.6.3 - 2026-12-05 =
+* Security: The elevation lookup for GPX files without heights now reads the track from the GPX file on the server instead of trusting coordinates sent by the browser, so a visitor can no longer store a fake elevation profile for a map. Only GPX attachments are accepted, a stored profile that doesn't match the file is rebuilt, and after a failed lookup the service isn't asked again for 15 minutes.
+* Tested with WordPress 7.1.
+
 = 1.6.2 - 2026-05-21 =
 * Performance: Emit `preconnect` / `dns-prefetch` hints in `<head>` for each map's tile-server host (Mapbox, Thunderforest, JawgMaps, Stadia Maps, ArcGIS, OpenTopoMap, OpenStreetMap), and `preload as="fetch"` for each GPX file URL — downloads and DNS handshakes now overlap with HTML/script parsing instead of running sequentially.
 * Performance: Use WordPress 6.3+'s `strategy=defer` for the frontend script so it downloads in parallel with HTML parsing.
@@ -335,6 +339,9 @@ This uses `@wordpress/scripts` (webpack) to compile the source files in `assets/
 * Performance optimizations
 
 == Upgrade Notice ==
+
+= 1.6.3 =
+Security fix for the elevation profile of GPX files without heights. Recommended for all sites.
 
 = 1.6.2 =
 Performance update — maps appear faster on cold page loads via resource hints (preconnect, preload) and script defer. Requires WordPress 6.3 or later.

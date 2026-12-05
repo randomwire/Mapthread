@@ -47,3 +47,5 @@ assets/icon-inkscape.svg
 
 # SVN working copy
 mapthread-svn/
+# Large local media (not part of the plugin)
+assets/*.mp4

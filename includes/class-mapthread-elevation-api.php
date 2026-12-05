@@ -61,25 +61,6 @@ class Mapthread_Elevation_API {
 						'required' => true,
 						'type'     => 'integer',
 					],
-					'coordinates'   => [
-						'required'          => true,
-						'type'              => 'array',
-						'sanitize_callback' => function ( $coords ) {
-							if ( ! is_array( $coords ) ) {
-								return [];
-							}
-							return array_values(
-								array_filter(
-									$coords,
-									function ( $c ) {
-										return is_array( $c ) && count( $c ) === 2
-											&& is_numeric( $c[0] ) && is_numeric( $c[1] )
-											&& abs( $c[0] ) <= 90 && abs( $c[1] ) <= 180;
-									}
-								)
-							);
-						},
-					],
 				],
 			]
 		);
@@ -93,19 +74,39 @@ class Mapthread_Elevation_API {
 	 */
 	public function get_elevation( $request ) {
 		$attachment_id = absint( $request->get_param( 'attachment_id' ) );
-		if ( ! get_post( $attachment_id ) ) {
+		$file          = get_attached_file( $attachment_id );
+		if ( ! $file || 'gpx' !== strtolower( pathinfo( $file, PATHINFO_EXTENSION ) ) || ! is_readable( $file ) ) {
 			return new WP_Error( 'invalid_attachment', 'Invalid attachment ID', [ 'status' => 404 ] );
 		}
-		$coords = $request->get_param( 'coordinates' );
 
-		// Check post meta cache first (permanent).
+		// The route always comes from the GPX file itself, never from the request, so a visitor
+		// can't store made-up elevations for a track.
+		$coords = $this->read_gpx_coordinates( $file );
+		if ( is_wp_error( $coords ) ) {
+			return $coords;
+		}
+
+		// Check post meta cache first (permanent). A cache that doesn't match the file's points
+		// (the file was replaced, or the cache was written by an older version from coordinates
+		// sent by the browser) is rebuilt.
 		$cached = get_post_meta( $attachment_id, '_mapthread_elevations', true );
-		if ( ! empty( $cached ) && is_array( $cached ) ) {
+		if ( ! empty( $cached ) && is_array( $cached ) && count( $cached ) === count( $coords ) ) {
 			return rest_ensure_response(
 				[
 					'success'    => true,
 					'elevations' => $cached,
 					'source'     => 'cache',
+				]
+			);
+		}
+
+		// After a failed lookup, wait before asking Open-Elevation again for this file.
+		$retry_key = 'mapthread_elevation_retry_' . $attachment_id;
+		if ( get_transient( $retry_key ) ) {
+			return rest_ensure_response(
+				[
+					'success' => false,
+					'error'   => 'Elevation lookup failed recently; try again later',
 				]
 			);
 		}
@@ -117,6 +118,7 @@ class Mapthread_Elevation_API {
 		$elevations = $this->fetch_from_open_elevation( $sampled['coords'] );
 
 		if ( is_wp_error( $elevations ) ) {
+			set_transient( $retry_key, 1, 15 * MINUTE_IN_SECONDS );
 			return rest_ensure_response(
 				[
 					'success' => false,
@@ -142,6 +144,63 @@ class Mapthread_Elevation_API {
 				'source'     => 'api',
 			]
 		);
+	}
+
+	/**
+	 * Read a GPX file's points the same way the front end does (parseGPXTrack in
+	 * mapthread-frontend.js): every trkpt in document order, or every rtept when there are no
+	 * track points, skipping points without a numeric lat/lon. The elevations returned line up
+	 * index for index with the track the browser draws.
+	 *
+	 * @param string $file Path to the GPX file.
+	 * @return array|WP_Error Array of [lat, lng] coordinates.
+	 */
+	private function read_gpx_coordinates( $file ) {
+		$xml = file_get_contents( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local upload.
+		if ( false === $xml || '' === $xml ) {
+			return new WP_Error( 'invalid_gpx', 'Could not read GPX file', [ 'status' => 422 ] );
+		}
+
+		$doc      = new DOMDocument();
+		$previous = libxml_use_internal_errors( true );
+		$loaded   = $doc->loadXML( $xml, LIBXML_NONET | LIBXML_COMPACT | LIBXML_PARSEHUGE );
+		libxml_clear_errors();
+		libxml_use_internal_errors( $previous );
+		if ( ! $loaded ) {
+			return new WP_Error( 'invalid_gpx', 'Could not parse GPX file', [ 'status' => 422 ] );
+		}
+
+		$points = $doc->getElementsByTagNameNS( '*', 'trkpt' );
+		if ( 0 === $points->length ) {
+			$points = $doc->getElementsByTagNameNS( '*', 'rtept' );
+		}
+
+		$coords = [];
+		foreach ( $points as $point ) {
+			$lat = $this->parse_float( $point->getAttribute( 'lat' ) );
+			$lon = $this->parse_float( $point->getAttribute( 'lon' ) );
+			if ( null !== $lat && null !== $lon ) {
+				$coords[] = [ $lat, $lon ];
+			}
+		}
+
+		if ( ! $coords ) {
+			return new WP_Error( 'invalid_gpx', 'GPX file has no track points', [ 'status' => 422 ] );
+		}
+		return $coords;
+	}
+
+	/**
+	 * Like JavaScript's parseFloat(): the number at the start of the string, or null.
+	 *
+	 * @param string $value Attribute value.
+	 * @return float|null
+	 */
+	private function parse_float( $value ) {
+		if ( preg_match( '/^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/', $value, $m ) ) {
+			return (float) $m[0];
+		}
+		return null;
 	}
 
 	/**

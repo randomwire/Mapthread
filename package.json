@@ -1,6 +1,6 @@
 {
   "name": "mapthread",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "WordPress plugin for interactive map-based storytelling",
   "scripts": {
     "build": "wp-scripts build",
@@ -8,8 +8,7 @@
     "lint:js": "wp-scripts lint-js",
     "format": "wp-scripts format",
     "packages-update": "wp-scripts packages-update",
-    "package": "npm run build && npm run create-zip",
-    "create-zip": "node scripts/create-package.js",
+    "package": "./build.sh",
     "make-pot": "wp i18n make-pot . languages/mapthread.pot --exclude=node_modules,build,vendor"
   },
   "keywords": [
@@ -25,8 +24,7 @@
   "devDependencies": {
     "@babel/runtime": "^7.29.2",
     "@wordpress/icons": "^13.0.0",
-    "@wordpress/scripts": "^32.0.0",
-    "archiver": "^8.0.0"
+    "@wordpress/scripts": "^32.0.0"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
