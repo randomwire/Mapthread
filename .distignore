@@ -8,6 +8,7 @@ package-lock.json
 webpack.config.js
 .babelrc
 .eslintrc.js
+eslint.config.js
 
 # Source files (compiled versions in /build)
 assets/js
